@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6b4f">
+<title>Suivi alimentation</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#f1f3f0;--card:#fff;--ink:#1b2421;--mute:#6b7772;--line:#dde2de;--acc:#2f6b4f;--p:#3b6ea8;--c:#c08a2b;--f:#b5533c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#141917;--card:#1d2421;--ink:#e8ede9;--mute:#8d9a94;--line:#2c3631;--acc:#5fb089;--p:#6ea3e0;--c:#e0b055;--f:#e08a72}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:12px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.bar input[type=date]{flex:1;min-width:0;text-align:center;font-weight:600}
+.ic{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+input{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.big{font-size:2.4rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.big small{font-size:1rem;font-weight:400;color:var(--mute)}
+.trk{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.trk i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .25s}
+.big+.trk{margin-top:8px}
+.macs{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;margin-top:12px;font-size:.9rem}
+.mac{display:contents}
+.mac span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mac span:last-child{color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--mute);font-size:.9rem}
+.sub{font-size:.8rem;color:var(--mute);margin:14px 0 -2px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0;padding-top:0}
+.row:last-child{padding-bottom:0}
+.row div{flex:1;min-width:0}
+.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{color:var(--mute)}
+.row .k{font-variant-numeric:tabular-nums;font-weight:600}
+.del{border:0;background:none;color:var(--mute);font-size:1.3rem;padding:2px 8px}
+.empty{color:var(--mute);margin:0}
+.g4,.g3{display:grid;gap:8px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr);margin-top:8px}
+form.add{display:grid;gap:8px}
+label{font-size:.78rem;color:var(--mute);display:block;margin-bottom:2px}
+.go{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px;font-weight:600;width:100%}
+@media(prefers-color-scheme:dark){.go{color:#0d1411}}
+.foot{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:.85rem}
+.foot button{background:none;border:0;color:var(--mute);text-decoration:underline;padding:4px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(92vw,460px);max-height:90vh;overflow:auto;padding:16px}
+dialog::backdrop{background:#0008}
+dialog form,#gl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.w{grid-column:1/-1}
+dialog p{grid-column:1/-1;margin:0;font-size:.82rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <button class="ic" id="prev" aria-label="Jour précédent">‹</button>
+    <input type="date" id="day" aria-label="Date">
+    <button class="ic" id="next" aria-label="Jour suivant">›</button>
+  </div>
+
+  <section class="card">
+    <div id="top"></div>
+    <details id="more"><summary>Détail des nutriments</summary><div id="det"></div></details>
+  </section>
+
+  <section class="card" id="list"></section>
+
+  <section class="card">
+    <form class="add" id="f" autocomplete="off">
+      <div><label for="n">Aliment</label><input id="n" list="names" required></div>
+      <datalist id="names"></datalist>
+      <div class="g4" id="main"></div>
+      <details><summary>Plus de nutriments</summary><div class="g3" id="extra"></div></details>
+      <button class="go" type="submit">Ajouter</button>
+    </form>
+  </section>
+
+  <div class="foot"><button id="st">Non configuré</button><button id="cfgBtn">Réglages</button></div>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="cf">
+    <div><label for="o">Utilisateur GitHub</label><input id="o"></div>
+    <div><label for="r">Dépôt de données</label><input id="r"></div>
+    <div><label for="b">Branche</label><input id="b"></div>
+    <div><label for="t">Token GitHub</label><input id="t" type="password" autocomplete="off"></div>
+    <p>Objectifs journaliers (« max » = limite à ne pas dépasser)</p>
+    <div id="gl" class="w"></div>
+    <p>Token et objectifs restent sur cet appareil. Le dépôt doit être privé.</p>
+    <button class="go w" value="save">Enregistrer et synchroniser</button>
+  </form>
+</dialog>
+
+<script>
+/* ---------- Nutriments (modifiable) ----------
+   k: clé, l: libellé, u: unité, g: objectif par défaut,
+   max: limite haute, grp: groupe dans le détail, col: couleur */
+const N=[
+  {k:'kcal',l:'Énergie',u:'kcal',g:2000},
+  {k:'p',l:'Protéines',u:'g',g:100,col:'--p'},
+  {k:'c',l:'Glucides',u:'g',g:250,col:'--c'},
+  {k:'f',l:'Lipides',u:'g',g:70,col:'--f'},
+  {k:'s',l:'dont sucres',u:'g',g:50,max:1,grp:'Glucides et lipides'},
+  {k:'fib',l:'Fibres',u:'g',g:30,grp:'Glucides et lipides'},
+  {k:'ags',l:'dont saturés',u:'g',g:20,max:1,grp:'Glucides et lipides'},
+  {k:'o3',l:'Oméga-3',u:'g',g:2,grp:'Glucides et lipides'},
+  {k:'o6',l:'Oméga-6',u:'g',g:10,grp:'Glucides et lipides'},
+  {k:'fe',l:'Fer',u:'mg',g:11,grp:'Minéraux'},
+  {k:'mg',l:'Magnésium',u:'mg',g:400,grp:'Minéraux'},
+  {k:'zn',l:'Zinc',u:'mg',g:11,grp:'Minéraux'},
+  {k:'ca',l:'Calcium',u:'mg',g:950,grp:'Minéraux'},
+  {k:'k',l:'Potassium',u:'mg',g:3500,grp:'Minéraux'},
+  {k:'sel',l:'Sel',u:'g',g:5,max:1,grp:'Minéraux'},
+  {k:'vc',l:'Vitamine C',u:'mg',g:110,grp:'Vitamines'},
+  {k:'vd',l:'Vitamine D',u:'µg',g:15,grp:'Vitamines'},
+  {k:'b12',l:'Vitamine B12',u:'µg',g:4,grp:'Vitamines'}
+];
+const MAIN=['kcal','p','c','f'];
+
+/* ---------- Utilitaires ---------- */
+const $=s=>document.querySelector(s);
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const enc=s=>{let r='';new TextEncoder().encode(s).forEach(x=>r+=String.fromCharCode(x));return btoa(r)};
+const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const num=v=>Math.round(v*10)/10;
+
+const DEF=Object.fromEntries(N.map(n=>[n.k,n.g]));
+let cfg=get('cfg')||{owner:'',repo:'',branch:'main',token:''};
+let goals={...DEF,...(get('goals')||{})};
+let foods=get('foods')||{};
+let cur=fmt(new Date());
+let busy=false,again=false;
+
+const D=d=>get('d:'+d)||{data:{entries:[],del:[]},sha:null,dirty:false};
+const SD=(d,m)=>put('d:'+d,m);
+const ok=()=>cfg.owner&&cfg.repo&&cfg.token;
+const status=t=>$('#st').textContent=t;
+
+/* ---------- GitHub : un fichier par jour (data/AAAA-MM-JJ.json) ---------- */
+const gh=(path,o={})=>fetch(
+  `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`+(o.method?'':`?ref=${encodeURIComponent(cfg.branch)}&t=${Date.now()}`),
+  {cache:'no-store',...o,headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'}}
+);
+
+function merge(a,b){
+  const del=[...new Set([...(a.del||[]),...(b.del||[])])];
+  const seen=new Set(),entries=[];
+  for(const e of [...(a.entries||[]),...(b.entries||[])]){
+    if(del.includes(e.id)||seen.has(e.id))continue;
+    seen.add(e.id);entries.push(e);
+  }
+  entries.sort((x,y)=>x.t-y.t);
+  return {entries,del};
+}
+
+function learn(entries){
+  entries.forEach(e=>{foods[e.n]=e.v});
+  put('foods',foods);
+}
+
+async function syncDay(day){
+  for(let i=0;i<3;i++){
+    const r=await gh(`data/${day}.json`);
+    let remote={entries:[],del:[]},sha=null;
+    if(r.status===200){const j=await r.json();sha=j.sha;remote=JSON.parse(dec(j.content))}
+    else if(r.status===401)throw new Error('Token invalide');
+    else if(r.status!==404)throw new Error('Erreur '+r.status);
+
+    let m=D(day);
+    m.data=merge(remote,m.data);learn(m.data.entries);
+    if(!m.dirty){m.sha=sha;SD(day,m);return}
+
+    const sent=JSON.stringify(m.data);
+    const p=await gh(`data/${day}.json`,{method:'PUT',body:JSON.stringify({
+      message:'Suivi '+day,content:enc(sent),branch:cfg.branch,...(sha?{sha}:{})})});
+    m=D(day); // relire : l'utilisateur a pu modifier pendant l'envoi
+    if(p.ok){
+      const j=await p.json();
+      m.data=merge(JSON.parse(sent),m.data);
+      m.sha=j.content.sha;
+      m.dirty=JSON.stringify(m.data)!==sent;
+      SD(day,m);
+      if(!m.dirty)return;
+      continue;
+    }
+    if(p.status===409||p.status===422){m.data=merge(JSON.parse(sent),m.data);SD(day,m);continue}
+    if(p.status===401||p.status===403)throw new Error('Token refusé (droit Contents: write ?)');
+    if(p.status===404)throw new Error('Dépôt ou branche introuvable');
+    throw new Error('Erreur '+p.status);
+  }
+}
+
+async function sync(){
+  if(!ok())return;
+  if(busy){again=true;return}
+  busy=true;status('Synchronisation…');
+  try{
+    const days=new Set([cur]);
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k.startsWith('d:')&&get(k).dirty)days.add(k.slice(2));
+    }
+    for(const d of days)await syncDay(d);
+    status('À jour · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){
+    status(navigator.onLine?e.message:'Hors ligne · envoi en attente');
+  }
+  busy=false;render();
+  if(again){again=false;sync()}
+}
+
+/* ---------- Affichage ---------- */
+function build(){
+  $('#main').innerHTML=MAIN.map(k=>{const n=N.find(x=>x.k===k);
+    return `<div><label for="v_${k}">${n.l} (${n.u})</label><input id="v_${k}" type="number" inputmode="decimal" min="0" step="any"${k==='kcal'?' placeholder="auto"':''}></div>`}).join('');
+  $('#extra').innerHTML=N.filter(n=>!MAIN.includes(n.k)).map(n=>
+    `<div><label for="v_${n.k}">${n.l} (${n.u})</label><input id="v_${n.k}" type="number" inputmode="decimal" min="0" step="any"></div>`).join('');
+  $('#gl').innerHTML=N.map(n=>
+    `<div><label for="g_${n.k}">${n.l} (${n.u})${n.max?' max':''}</label><input id="g_${n.k}" type="number" inputmode="decimal" step="any"></div>`).join('');
+}
+
+function bar(n,v){
+  const g=goals[n.k],over=n.max&&g&&v>g;
+  const col=over?'var(--f)':n.col?`var(${n.col})`:'var(--acc)';
+  return `<div class="mac"><span>${n.l}</span><div class="trk"><i style="width:${Math.min(100,g?v/g*100:0)}%;background:${col}"></i></div><span>${num(v)} / ${g} ${n.u}</span></div>`;
+}
+
+function render(){
+  const list=D(cur).data.entries;
+  $('#day').value=cur;
+  const tot={};N.forEach(n=>tot[n.k]=list.reduce((a,e)=>a+(e.v[n.k]||0),0));
+  const K=N[0];
+  $('#top').innerHTML=
+    `<div class="big">${Math.round(tot.kcal)} <small>/ ${goals.kcal} kcal</small></div>
+     <div class="trk"><i style="width:${Math.min(100,goals.kcal?tot.kcal/goals.kcal*100:0)}%;${tot.kcal>goals.kcal?'background:var(--f)':''}"></i></div>
+     <div class="macs">${N.filter(n=>['p','c','f'].includes(n.k)).map(n=>bar(n,tot[n.k])).join('')}</div>`;
+  const groups={};
+  N.filter(n=>n.grp).forEach(n=>(groups[n.grp]=groups[n.grp]||[]).push(n));
+  $('#det').innerHTML=Object.entries(groups).map(([g,ns])=>
+    `<p class="sub">${g}</p><div class="macs" style="margin-top:8px">${ns.map(n=>bar(n,tot[n.k])).join('')}</div>`).join('');
+  $('#list').innerHTML=list.length?list.map(e=>
+    `<div class="row"><div><b>${esc(e.n)}</b><small>P ${num(e.v.p||0)} · G ${num(e.v.c||0)} · L ${num(e.v.f||0)}</small></div>
+     <span class="k">${Math.round(e.v.kcal||0)} kcal</span><button class="del" data-id="${e.id}" aria-label="Supprimer">×</button></div>`).join('')
+    :'<p class="empty">Rien d’enregistré ce jour. Ajoute un aliment ci-dessous.</p>';
+  $('#names').innerHTML=Object.keys(foods).map(n=>`<option value="${esc(n)}">`).join('');
+}
+
+function setDay(d){cur=d;render();sync()}
+function shift(n){const d=new Date(cur+'T12:00');d.setDate(d.getDate()+n);setDay(fmt(d))}
+
+/* ---------- Actions ---------- */
+$('#prev').onclick=()=>shift(-1);
+$('#next').onclick=()=>shift(1);
+$('#day').onchange=e=>e.target.value&&setDay(e.target.value);
+
+$('#n').addEventListener('change',()=>{
+  const v=foods[$('#n').value.trim()];if(!v)return;
+  N.forEach(n=>{const i=$('#v_'+n.k);if(i.value===''&&v[n.k]!=null)i.value=v[n.k]});
+});
+
+$('#f').onsubmit=ev=>{
+  ev.preventDefault();
+  const v={};
+  N.forEach(n=>{const x=$('#v_'+n.k).value;if(x!==''&&+x)v[n.k]=+x});
+  if($('#v_kcal').value==='')v.kcal=Math.round(4*(v.p||0)+4*(v.c||0)+9*(v.f||0));
+  const t=Date.now(),m=D(cur);
+  const e={id:t.toString(36)+Math.random().toString(36).slice(2,6),t,n:$('#n').value.trim(),v};
+  m.data.entries.push(e);m.dirty=true;SD(cur,m);
+  foods[e.n]=v;put('foods',foods);
+  ev.target.reset();render();sync();
+};
+
+$('#list').onclick=ev=>{
+  const id=ev.target.dataset&&ev.target.dataset.id;if(!id)return;
+  const m=D(cur);
+  m.data.entries=m.data.entries.filter(e=>e.id!==id);
+  m.data.del.push(id);m.dirty=true;SD(cur,m);
+  render();sync();
+};
+
+$('#st').onclick=()=>sync();
+$('#cfgBtn').onclick=()=>{
+  $('#o').value=cfg.owner;$('#r').value=cfg.repo;$('#b').value=cfg.branch;$('#t').value=cfg.token;
+  N.forEach(n=>$('#g_'+n.k).value=goals[n.k]);
+  $('#dlg').showModal();
+};
+$('#cf').onsubmit=()=>{
+  cfg={owner:$('#o').value.trim(),repo:$('#r').value.trim(),branch:$('#b').value.trim()||'main',token:$('#t').value.trim()};
+  N.forEach(n=>{const x=$('#g_'+n.k).value;goals[n.k]=x===''?DEF[n.k]:+x});
+  put('cfg',cfg);put('goals',goals);
+  render();setTimeout(sync,0);
+};
+
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+
+build();
+if(!ok())status('Non configuré · ouvre Réglages');
+render();sync();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
